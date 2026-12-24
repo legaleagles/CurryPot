@@ -13,6 +13,10 @@ Open `https://legaleagles.github.io/CurryPot/#kitchen`. No password and no GitHu
 Changes are saved on that phone only. The link carries the dishes, prices and times.
 It does not carry the owner's own photos or WhatsApp number.
 
+## Pictures
+Each dish can use a drawing or the owner's own picture, such as a square poster from MeiGen.
+Pictures are never cropped in the big view. **Copy AI picture prompt** on a dish gives ready text to paste into the picture maker.
+
 ## Customer feedback
 1. A customer taps **Rate your food**, gives stars per dish and sends it on WhatsApp.
 2. The owner taps the link in that message. The feedback opens in the kitchen as waiting.

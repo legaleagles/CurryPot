@@ -111,11 +111,12 @@ function drawShop(){
   else if(menu.date&&menu.date!==today()&&from==='link'&&!location.hash.startsWith('#f-'))n.textContent=`This menu was for ${nice(menu.date)}. Ask the shop for today’s menu.`;
   else n.hidden=true;
   const sp=[item(menu.special),...menu.items].find(selling);
-  $('#bigpot').innerHTML=sp?(sp.img?`<div class="pic">${pic(sp)}</div>`:pot(sp.look,sp.level))+'<svg class="steam" viewBox="0 0 100 120"><path d="M25 110Q5 80 25 55T25 5"/><path d="M52 110Q32 80 52 55T52 5"/><path d="M78 110Q58 80 78 55T78 5"/></svg>':'';
+  $('#bigpot').innerHTML=sp?sp.img?`<button class="see" data-view="${sp.id}" aria-label="See the ${esc(sp.name)} picture">${pic(sp)}</button>`:pot(sp.look,sp.level)+'<svg class="steam" viewBox="0 0 100 120"><path d="M25 110Q5 80 25 55T25 5"/><path d="M52 110Q32 80 52 55T52 5"/><path d="M78 110Q58 80 78 55T78 5"/></svg>':'';
+  $('#bigpot').classList.toggle('photo1',!!sp?.img);
   $('#special').innerHTML=sp?`<p class="t">Today’s special</p><h2>${esc(sp.name)}</h2><p class="t">${esc(sp.te)}</p><button class="btn" data-inc="${sp.id}">Add for ₹${sp.price}</button>`:'';
   $('#tabs').setAttribute('role','tablist');
   $('#tabs').innerHTML=Object.entries(MEAL).filter(([k])=>menu.items.some(d=>d.on&&d.when.includes(k))).map(([k,v])=>`<button role="tab" data-meal="${k}" aria-selected="${k===meal}">${v}</button>`).join('');
-  $('#fShop').innerHTML=`<b>${esc(s.name)}</b>${s.address?`\n<a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.address)}">${esc(s.address)}</a>`:''}${s.phone?`\nWhatsApp <a target="_blank" rel="noopener" href="https://wa.me/${s.phone}">+${s.phone}</a>`:''}${s.fssai?`\nFSSAI ${s.fssai}`:''}`;
+  $('#fShop').innerHTML=`<b>${esc(s.name)}</b>${s.address?`\n<a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.address)}">${esc(s.address)}</a>`:''}${s.phone?`\nWhatsApp <a target="_blank" rel="noopener" href="https://wa.me/${s.phone}">+${s.phone}</a>`:''}${s.fssai?`\nFSSAI ${s.fssai}`:''}${menu.items.some(d=>d.on&&d.img)?'\nPictures are for illustration. The food you get may look different.':''}`;
   drawSays();drawCounter();
 }
 function drawCounter(){
@@ -125,7 +126,7 @@ function drawCounter(){
   drawDock();
 }
 function card(d){const q=cart[d.id]||0;
-  return`<article class="dish ${d.level?'':'out'}"><div class="pic">${pic(d)}${d.level<3?`<span class="left ${d.level===2?'h':''}">${LEVEL[d.level]}</span>`:''}</div><h3>${esc(d.name)}</h3><p class="te" lang="te">${esc(d.te)}</p>
+  return`<article class="dish ${d.level?'':'out'}"><div class="pic">${d.img?`<button class="see" data-view="${d.id}" aria-label="See the ${esc(d.name)} picture">${pic(d)}</button>`:pic(d)}${d.level<3?`<span class="left ${d.level===2?'h':''}">${LEVEL[d.level]}</span>`:''}</div><h3>${esc(d.name)}</h3><p class="te" lang="te">${esc(d.te)}</p>
   <div class="meta">${vegDot(d)}<span>${esc(d.unit)}</span>${chillies(d.spice)}${d.rating?`<b aria-label="Rated ${d.rating} of 5">★ ${d.rating}${d.count?` (${d.count})`:''}</b>`:''}</div>
   <div class="buy"><span class="price">₹${d.price}</span>${!d.level?'<button class="add" disabled>Finished</button>':q?stepper(d.id,q):`<button class="add" data-inc="${d.id}" aria-label="Add ${esc(d.name)}">Add</button>`}</div></article>`}
 function drawDock(){
@@ -137,6 +138,9 @@ const lastOrder=any=>{const l=store.get('cp.last');if(!l||typeof l!=='object')re
 function change(id,by){if(!selling(item(id)))return;cart[id]=Math.min(50,(cart[id]||0)+by);if(cart[id]<=0)delete cart[id];drawCounter();if(open==='carrier')qtyTotal()?carrier():close()}
 
 /* ---------- dialogs ---------- */
+function view(id){const d=item(id);if(!d?.img)return;show('view',esc(d.name),`<img class="full" src="${esc(d.img)}" alt="${esc(d.name)}"><div class="tot"><span>₹${d.price}</span><span class="te">${esc(d.te)}</span></div>${d.level?`<button class="btn wide" data-inc="${d.id}">Add to carrier</button>`:'<p>Finished for today.</p>'}`)}
+/* text to paste into an AI picture maker, filled in with this dish */
+const prompt4=d=>`Square 1:1 food advertisement poster for the South Indian dish "${d.name}"${d.te?` (${d.te})`:''}. ${({tiffin:'Freshly made and served on a steel plate lined with banana leaf, with chutney and sambar in small steel bowls.',curry:'Thick, glossy home-style curry in an open steel vessel, with the main ingredient clearly visible.',dal:'Served hot in a steel vessel with a fresh tempering of curry leaves, mustard seeds and red chilli on top.',rice:'Heaped on a banana leaf, every grain separate, with a little steam rising.',sweet:'In a small steel bowl, topped with cashews and raisins fried in ghee.'})[d.kind]} ${d.veg?'Pure vegetarian: show no meat, fish or egg.':'Show the real pieces of meat, fish or egg used in this dish.'} Keep it true to how the dish is really cooked at home in Telangana and Andhra. The main raw ingredients float above the dish, each with a short English label and a thin line. Warm morning light, deep green and brass colours, softly blurred traditional kitchen behind. Realistic photograph, natural portion size. Headline at the top: "${d.name}". Small line at the bottom: "${K.shop.name}". Spell all text exactly as given. No prices, no phone numbers, no other logos.`;
 let open='';const dlg=$('#dlg');
 const close=()=>dlg.close();dlg.addEventListener('close',()=>{open=''});dlg.addEventListener('click',e=>{if(e.target===dlg)close()});
 function show(name,title,html){const fresh=open!==name;open=name;$('#dlgB').innerHTML=`<div class="dh"><h2 id="dlgT">${title}</h2><button class="x" data-close>Close</button></div>${html}`;if(!dlg.open)dlg.showModal();if(fresh)dlg.scrollTop=0}
@@ -237,7 +241,7 @@ $('#fbList').addEventListener('change',e=>{if(!e.target.matches('[data-reply]'))
 $('#newFb').onclick=()=>$('#fb').scrollIntoView();
 $('#askFb').onclick=async()=>{const u=await toLink(K,'f');show('ask','Ask for feedback',`<p>Send this to customers after they eat. It opens the rating form with your dishes in it.</p><div class="stack"><a class="btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`How was the food from ${K.shop.name}? Tap to give your stars:\n${u}`)}">Send on WhatsApp</a><button class="btn line" id="copyF">Copy link</button></div>`);
   $('#copyF').onclick=()=>copy(u)};
-const copy=async t=>{try{await navigator.clipboard.writeText(t);toast('Link copied')}catch{toast('Could not copy. Use the WhatsApp button.')}};
+const copy=async(t,ok='Link copied')=>{try{await navigator.clipboard.writeText(t);toast(ok)}catch{toast('This phone did not allow copying.')}};
 function drawShopForm(){
   const s=K.shop;
   $('#shopForm').innerHTML=select('Today’s special','kSpecial',K.items.map(d=>[d.id,d.name]),K.special)+
@@ -258,6 +262,7 @@ function edit(id){
   const isNew=!id;E=isNew?{...clone(SAMPLE.items[4]),id:'n'+Date.now().toString(36),name:'',te:'',price:50,rating:0,eg:false,when:'l',look:'chicken',veg:true}:clone(K.items.find(d=>d.id===id));
   show('edit',isNew?'New dish':'Edit dish',`<form id="ef">
   <div class="photo"><div class="pic" id="ePic"></div><div><label class="btn line">Choose photo<input type="file" id="eFile" accept="image/*" hidden></label><button type="button" class="link" id="eNo">Use a drawing</button></div></div>
+  <div><button type="button" class="btn line wide" id="eAsk">Copy AI picture prompt</button><p class="hint">Paste it in MeiGen or any AI picture maker, save the picture, then tap Choose photo.</p></div>
   <fieldset id="eLooks"><legend>Drawing</legend><div class="looks">${Object.entries(LOOKS).map(([k,o])=>`<label><input type="radio" name="look" value="${k}" ${k===E.look?'checked':''}><span>${pot(k,3)}${o.n}</span></label>`).join('')}</div></fieldset>
   ${field('Name','eName',E.name,'required maxlength="60"')}${field('Name in Telugu','eTe',E.te,'maxlength="60" lang="te"')}
   <div class="two">${field('Price in ₹','ePrice',E.price,'type="number" inputmode="numeric" min="0"')}${field('Portion','eUnit',E.unit,'maxlength="30"')}</div>
@@ -272,6 +277,7 @@ function edit(id){
   const p=()=>{$('#ePic').innerHTML=pic(E);$('#eNo').hidden=!E.img;$('#eLooks').hidden=!!E.img};p();
   $('#eLooks').onchange=e=>{E.look=e.target.value;p()};$('#eNo').onclick=()=>{E.img='';p()};
   $('#eFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{E.img=await shrink(f);p()}catch{$('#eErr').textContent='That photo could not be opened. Choose a JPG or PNG photo.'}e.target.value=''};
+  $('#eAsk').onclick=()=>{const name=$('#eName').value.trim();if(!name)return $('#eErr').textContent='Type the dish name first, then copy the prompt.',$('#eName').focus();$('#eErr').textContent='';copy(prompt4({name,te:$('#eTe').value.trim(),kind:$('#eKind').value,veg:$('[name=veg]:checked').value==='1'}),'Prompt copied. Paste it in MeiGen.')};
   $('#eRate').oninput=()=>{E.eg=false};
   $('#ef').onsubmit=e=>{e.preventDefault();const v=i=>$('#'+i).value.trim(),r=n=>$(`[name=${n}]:checked`).value,when=$$('[name=when]:checked').map(x=>x.value).join('');
     if(!when)return $('#eErr').textContent='Choose at least one meal: morning, lunch or night.';
@@ -282,7 +288,7 @@ function edit(id){
   if(!isNew)$('#eDel').onclick=e=>{if(!e.target.dataset.sure){e.target.dataset.sure=1;e.target.textContent='Tap again to delete';return}
     K.items=K.items.filter(d=>d.id!==E.id);save();close();drawKitchen();toast('Dish deleted')};
 }
-async function shrink(f){const u=URL.createObjectURL(f);try{const i=new Image;i.src=u;await i.decode();const c=document.createElement('canvas'),s=Math.min(i.width,i.height);c.width=c.height=480;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,480,480);x.drawImage(i,(i.width-s)/2,(i.height-s)/2,s,s,0,0,480,480);return c.toDataURL('image/jpeg',.78)}finally{URL.revokeObjectURL(u)}}
+async function shrink(f){const u=URL.createObjectURL(f);try{const i=new Image;i.src=u;await i.decode();const c=document.createElement('canvas'),s=Math.min(1,800/Math.max(i.width,i.height));c.width=Math.round(i.width*s);c.height=Math.round(i.height*s);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(i,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.76)}finally{URL.revokeObjectURL(u)}}
 
 /* ---------- send today's menu ---------- */
 let shareLink='',posterMeal='l';
@@ -300,7 +306,7 @@ async function share(){
 }
 const load=s=>new Promise((y,n)=>{const i=new Image;i.onload=()=>y(i);i.onerror=n;i.src=s});
 async function poster(){
-  const which=posterMeal,m=K,all=m.items.filter(d=>selling(d)&&d.when.includes(which)),l=[...all].sort((a,b)=>(b.id===m.special)-(a.id===m.special)).slice(0,12);
+  const which=posterMeal,m=K,all=m.items.filter(d=>selling(d)&&d.when.includes(which)),sorted=[...all].sort((a,b)=>(b.id===m.special)-(a.id===m.special)||!!b.img-!!a.img),big=sorted[0]?.img?sorted[0]:null,l=big?sorted.slice(1,7):sorted.slice(0,12),shown=l.length+(big?1:0);
   const F=(w,s)=>`${w} ${s}px Anek, AnekTe, sans-serif`;
   await Promise.all([700,800,500].map(w=>document.fonts.load(F(w,40),'Aa₹అ'))).catch(()=>{});
   const c=document.createElement('canvas');c.width=1080;c.height=1920;const x=c.getContext('2d');
@@ -308,13 +314,17 @@ async function poster(){
   x.fillStyle='#0d4a35';x.fillRect(0,0,1080,1920);x.fillStyle='#fff';fit(m.shop.name,800,170,205,540);
   x.fillStyle='#f6b91b';fit(m.shop.te,700,64,290,540);x.fillStyle='#d7e8de';fit(`${nice(today())}, ${MEAL[which].toLowerCase()}`,500,44,362,540);
   x.fillStyle='#e3e9e8';x.fillRect(0,410,1080,1310);x.fillStyle='#aab6b8';x.fillRect(0,400,1080,14);
-  const cols=l.length<=4?2:3,rows=Math.ceil(l.length/cols),w=1080/cols,h=1290/rows,P=Math.min(w*.98,h-120);
-  await Promise.all(l.map(async(d,i)=>{const r=i/cols|0,inRow=r===rows-1?l.length-r*cols:cols,cx=540+(i%cols-(inRow-1)/2)*w,y=425+r*h+(h-P-105)/2;
+  /* a poster made for the special gets the top half, uncropped */
+  let top=425;
+  if(big)try{const im=await load(big.img),H=l.length?610:1120,k=Math.min(1040/im.width,H/im.height),W=im.width*k;x.drawImage(im,540-W/2,435,W,im.height*k);const y=435+im.height*k;
+    x.fillStyle='#10241c';fit(big.name,800,54,y+58,300,'center',560);x.fillStyle='#c2301c';fit('₹'+big.price,800,66,y+60,820,'center',400);top=y+85}catch{}
+  const cols=l.length<=4&&!big?2:3,rows=Math.max(1,Math.ceil(l.length/cols)),w=1080/cols,h=(1715-top)/rows,P=Math.min(w*.98,h-120);
+  await Promise.all(l.map(async(d,i)=>{const r=i/cols|0,inRow=r===rows-1?l.length-r*cols:cols,cx=540+(i%cols-(inRow-1)/2)*w,y=top+r*h+(h-P-105)/2;
     try{const im=await load(d.img||'data:image/svg+xml,'+encodeURIComponent(pot(d.look,3,400)));
-      if(d.img){const R=P*.42;x.save();x.beginPath();x.arc(cx,y+P/2,R,0,7);x.fillStyle='#fff';x.fill();x.clip();x.drawImage(im,cx-R,y+P/2-R,R*2,R*2);x.restore();x.strokeStyle='#aab6b8';x.lineWidth=10;x.beginPath();x.arc(cx,y+P/2,R,0,7);x.stroke()}
+      if(d.img){const k=P*.94/Math.max(im.width,im.height);x.drawImage(im,cx-im.width*k/2,y+P/2-im.height*k/2,im.width*k,im.height*k)}
       else x.drawImage(im,cx-P/2,y,P,P)}catch{}
     x.fillStyle='#10241c';fit(d.name,700,38,y+P+30,cx,'center',w-24);x.fillStyle='#c2301c';fit('₹'+d.price,800,52,y+P+86,cx)}));
-  x.fillStyle='#f6b91b';x.fillRect(0,1720,1080,200);x.fillStyle='#10241c';fit(all.length>l.length?`And ${all.length-l.length} more. Order on WhatsApp`:'Order on WhatsApp',700,52,1798,540);fit('+'+m.shop.phone,800,78,1876,540);
+  x.fillStyle='#f6b91b';x.fillRect(0,1720,1080,200);x.fillStyle='#10241c';fit(all.length>shown?`And ${all.length-shown} more. Order on WhatsApp`:'Order on WhatsApp',700,52,1798,540);fit('+'+m.shop.phone,800,78,1876,540);
   if(which!==posterMeal||!$('#poster'))return;
   $('#poster').src=c.toDataURL('image/jpeg',.9);
   c.toBlob(b=>{const f=new File([b],'todays-menu.jpg',{type:'image/jpeg'}),bt=$('#shareP');if(bt&&navigator.canShare?.({files:[f]})){bt.hidden=false;bt.onclick=()=>navigator.share({files:[f]}).catch(()=>{})}},'image/jpeg',.9);
@@ -337,7 +347,7 @@ const go=h=>{if(location.hash.slice(1)===h)return route();location.hash=h};
 addEventListener('hashchange',route);
 document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const D=b.dataset;
-  if(D.inc)change(D.inc,1);else if(D.dec)change(D.dec,-1);
+  if(D.view)view(D.view);else if(D.inc){change(D.inc,1);if(open==='view'){close();toast('Added to your carrier')}}else if(D.dec)change(D.dec,-1);
   else if(D.meal){meal=D.meal;$$('#tabs button').forEach(t=>t.setAttribute('aria-selected',t===b));drawCounter()}
   else if('close' in D)close();else if('rate' in D)rate();else if(D.go)go(D.go);else if(D.edit)edit(D.edit);
   else if(D.n){plan.food=$('[name=food]:checked').value;plan.n=num(plan.n+ +D.n,1,20);planner()}
