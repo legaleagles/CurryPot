@@ -1,490 +1,76 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Amma's Kitchen — Today's Counter</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Zilla+Slab:wght@500;600;700&family=Work+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-<style>
-  :root{
-    --paper:#F6EFE1;
-    --ink:#241C15;
-    --rust:#9A3324;
-    --brass:#C8912B;
-    --steel:#6E655A;
-    --stub:#FFFCF4;
-    --line:#241C15;
-    --font-display:'Zilla Slab', serif;
-    --font-body:'Work Sans', sans-serif;
-  }
-  @media (prefers-color-scheme: dark){
-    :root:not([data-theme="light"]){
-      --paper:#1C1712;
-      --ink:#EDE3D0;
-      --stub:#26201A;
-      --line:#EDE3D0;
-      --steel:#A79A85;
-    }
-  }
-  :root[data-theme="dark"]{
-    --paper:#1C1712;
-    --ink:#EDE3D0;
-    --stub:#26201A;
-    --line:#EDE3D0;
-    --steel:#A79A85;
-  }
-  *{box-sizing:border-box;}
-  body{
-    margin:0;
-    background:var(--paper);
-    color:var(--ink);
-    font-family:var(--font-body);
-    padding-bottom:96px;
-  }
-  header{
-    padding:34px 22px 22px;
-    position:relative;
-  }
-  .token-no{
-    font-family:var(--font-display);
-    font-size:0.85rem;
-    letter-spacing:0.06em;
-    color:var(--steel);
-  }
-  h1{
-    font-family:var(--font-display);
-    font-weight:700;
-    font-size:2.6rem;
-    margin:2px 0 8px;
-    line-height:0.98;
-  }
-  h1 em{
-    font-style:normal;
-    color:var(--rust);
-  }
-  .tagline{
-    font-size:0.98rem;
-    color:var(--steel);
-    max-width:34ch;
-    line-height:1.4;
-  }
-  .rule{
-    height:0;
-    border-top:2px solid var(--line);
-    margin:22px 0 0;
-    position:relative;
-  }
-  .rule::after{
-    content:"";
-    position:absolute; left:0; right:0; top:5px;
-    border-top:1px solid var(--line);
-    opacity:0.35;
-  }
-  .special{
-    margin:24px 22px 0;
-    display:flex;
-    gap:16px;
-    align-items:center;
-    padding-bottom:22px;
-    border-bottom:1px dashed var(--steel);
-  }
-  .special img{
-    width:76px;height:76px;object-fit:cover;
-    border:2px solid var(--ink);
-  }
-  .special .kicker{
-    font-family:var(--font-display);
-    font-size:0.72rem;
-    letter-spacing:0.08em;
-    color:var(--rust);
-    text-transform:uppercase;
-  }
-  .special .name{
-    font-family:var(--font-display);
-    font-size:1.3rem;
-    font-weight:600;
-  }
-  section{padding:0 22px;margin-top:30px;}
-  .section-head{
-    display:flex;
-    justify-content:space-between;
-    align-items:baseline;
-    margin-bottom:16px;
-  }
-  .section-title{
-    font-family:var(--font-display);
-    font-size:1.2rem;
-    font-weight:700;
-  }
-  .section-time{
-    font-size:0.75rem;
-    color:var(--steel);
-  }
-  .chit{
-    display:flex;
-    gap:14px;
-    align-items:center;
-    padding:14px 0;
-    border-bottom:1px solid var(--steel);
-    position:relative;
-  }
-  .chit.soldout{opacity:0.4;}
-  .chit img{
-    width:58px;height:58px;object-fit:cover;
-    border:1px solid var(--ink);
-    flex-shrink:0;
-  }
-  .chit-info{flex:1;min-width:0;}
-  .veg-mark{
-    display:inline-block;
-    width:12px;height:12px;
-    border:1.5px solid;
-    vertical-align:middle;
-    margin-right:6px;
-    position:relative;
-  }
-  .veg-mark.veg{border-color:#2E7D32;}
-  .veg-mark.veg::after{
-    content:"";
-    position:absolute;top:50%;left:50%;
-    width:6px;height:6px;border-radius:50%;
-    background:#2E7D32;
-    transform:translate(-50%,-50%);
-  }
-  .veg-mark.nonveg{border-color:#9A3324;}
-  .veg-mark.nonveg::after{
-    content:"";
-    position:absolute;top:50%;left:50%;
-    width:0;height:0;
-    border-left:4px solid transparent;
-    border-right:4px solid transparent;
-    border-bottom:6px solid #9A3324;
-    transform:translate(-50%,-45%);
-  }
-  .chit-name{
-    font-family:var(--font-display);
-    font-weight:600;
-    font-size:1.05rem;
-  }
-  .chit-price{
-    font-size:0.85rem;
-    color:var(--rust);
-    font-weight:600;
-    margin-top:1px;
-  }
-  .chit-status{
-    font-size:0.7rem;
-    color:var(--steel);
-    letter-spacing:0.04em;
-    text-transform:uppercase;
-    margin-top:2px;
-  }
-  .qty{
-    display:flex;align-items:center;gap:10px;
-    flex-shrink:0;
-  }
-  .qty button{
-    width:30px;height:30px;
-    border:1px solid var(--ink);background:transparent;
-    color:var(--ink);font-size:1.1rem;cursor:pointer;
-    font-family:var(--font-body);
-    line-height:1;
-  }
-  .qty span{min-width:14px;text-align:center;font-weight:600;}
-  .cartbar{
-    position:fixed;bottom:0;left:0;right:0;
-    background:var(--ink);color:var(--paper);
-    padding:16px 22px;
-    display:flex;justify-content:space-between;align-items:center;
-    transform:translateY(100%);
-    transition:transform 0.25s ease;
-    border-top:3px solid var(--brass);
-  }
-  .cartbar.show{transform:translateY(0);}
-  .cartbar .count{
-    font-family:var(--font-display);
-    font-weight:600;
-  }
-  .cartbar button{
-    background:var(--brass);color:var(--ink);
-    border:none;padding:11px 20px;
-    font-weight:600;font-family:var(--font-body);
-    cursor:pointer;
-    letter-spacing:0.01em;
-  }
-  .modal{
-    position:fixed;inset:0;background:rgba(20,15,10,0.55);
-    display:none;align-items:flex-end;justify-content:center;
-    z-index:10;
-  }
-  .modal.show{display:flex;}
-  .sheet{
-    background:var(--stub);color:var(--ink);
-    width:100%;max-width:480px;
-    padding:26px 24px 30px;
-    position:relative;
-    border-top:3px solid var(--rust);
-  }
-  .sheet h2{
-    font-family:var(--font-display);
-    font-weight:700;
-    margin:0 0 4px;
-    font-size:1.4rem;
-  }
-  .sheet .sub{
-    font-size:0.8rem;color:var(--steel);margin-bottom:16px;
-  }
-  #orderLines{
-    font-family:var(--font-display);
-    font-size:0.95rem;
-    border-top:1px dashed var(--steel);
-    border-bottom:1px dashed var(--steel);
-    padding:12px 0;
-    margin-bottom:6px;
-  }
-  #orderLines > div{
-    display:flex;justify-content:space-between;
-    padding:3px 0;
-  }
-  .sheet label{
-    display:block;font-size:0.78rem;color:var(--steel);
-    text-transform:uppercase;letter-spacing:0.05em;
-    margin:16px 0 7px;
-  }
-  .slots{display:flex;gap:8px;flex-wrap:wrap;}
-  .slot{
-    border:1px solid var(--ink);padding:8px 13px;
-    cursor:pointer;font-size:0.85rem;
-  }
-  .slot.active{background:var(--rust);color:var(--stub);border-color:var(--rust);}
-  input[type=text]{
-    width:100%;padding:11px;border:1px solid var(--steel);
-    font-family:var(--font-body);font-size:1rem;
-    background:var(--paper);color:var(--ink);
-  }
-  .sendbtn{
-    width:100%;margin-top:20px;padding:15px;
-    background:var(--ink);color:var(--stub);border:none;
-    font-weight:600;font-size:1rem;cursor:pointer;
-    letter-spacing:0.01em;
-  }
-  .close{
-    position:absolute;top:18px;right:22px;
-    background:none;border:none;font-size:1.4rem;cursor:pointer;color:var(--ink);
-  }
-  footer{
-    text-align:center;font-size:0.72rem;color:var(--steel);
-    padding:36px 22px 14px;
-    letter-spacing:0.03em;
-  }
-</style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Curry Pot</title>
+<meta name="claude:search" content="Website for a small curry point. Customers look down into steel pots showing each dish and how much is left, pack dishes into a tiffin carrier and order pickup on WhatsApp. The owner edits dishes, prices, photos and ratings in the kitchen screen.">
+<meta name="description" content="Today's curries, rice and tiffins. Pack your carrier and order pickup on WhatsApp.">
+<meta name="theme-color" content="#0d4a35">
+<link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" id="defs"></svg>
 
-<header>
-  <div class="token-no" id="dateLabel">Counter open</div>
-  <h1>Amma's <em>Kitchen</em></h1>
-  <p class="tagline">Home-style curries, cooked fresh each morning by hand. No delivery — you book, we plate it warm for pickup.</p>
-  <div class="rule"></div>
-</header>
-
-<div class="special" id="chefPick"></div>
-
-<section>
-  <div class="section-head">
-    <div class="section-title">Breakfast counter</div>
-    <div class="section-time">7 – 11 AM</div>
-  </div>
-  <div id="breakfastGrid"></div>
-</section>
-
-<section>
-  <div class="section-head">
-    <div class="section-title">Lunch counter</div>
-    <div class="section-time">12 – 3 PM</div>
-  </div>
-  <div id="lunchGrid"></div>
-</section>
-
-<div class="cartbar" id="cartbar">
-  <span class="count" id="cartCount">0 items</span>
-  <button id="cartBtn">Book for pickup</button>
-</div>
-
-<div class="modal" id="modal">
-  <div class="sheet">
-    <button class="close" id="closeModal">&times;</button>
-    <h2>Your order chit</h2>
-    <div class="sub">Confirm and we'll have it ready at your chosen time.</div>
-    <div id="orderLines"></div>
-    <label for="nameInput">Name for the counter</label>
-    <input type="text" id="nameInput" placeholder="e.g. Priya">
-    <label>Pickup time</label>
-    <div class="slots" id="slots"></div>
-    <button class="sendbtn" id="sendBtn">Send to WhatsApp</button>
-  </div>
-</div>
-
-<footer>AMMA'S KITCHEN — MENU UPDATED DAILY — PICKUP ONLY</footer>
-
-<script>
-const cart = {};
-let menu = { breakfast: [], lunch: [] };
-let PHONE = '918106799883';
-let SLOTS = ['12:30 PM','1:00 PM','1:30 PM','2:00 PM'];
-
-function fmtDate(){
-  const d = new Date();
-  return d.toLocaleDateString('en-IN', {weekday:'long', day:'numeric', month:'long'});
-}
-
-async function loadMenu(){
-  try{
-    const res = await fetch('menu-today.json', {cache:'no-store'});
-    const data = await res.json();
-    menu = { breakfast: data.breakfast || [], lunch: data.lunch || [] };
-    PHONE = data.phoneWhatsApp || PHONE;
-    SLOTS = data.pickupSlots || SLOTS;
-
-    document.getElementById('dateLabel').textContent = fmtDate();
-
-    const pick = [...menu.breakfast, ...menu.lunch].find(i => i.id === data.chefPick);
-    if(pick){
-      document.getElementById('chefPick').innerHTML = `
-        <img src="${pick.img && pick.img.trim() ? pick.img : defaultImageFor(pick.name)}"
-             alt="${pick.name}"
-             onerror="this.onerror=null;this.src='${FALLBACK_IMAGE}';">
-        <div>
-          <div class="kicker">Today's special</div>
-          <div class="name"><span class="veg-mark ${pick.veg === false ? 'nonveg' : 'veg'}"></span>${pick.name}</div>
-        </div>
-      `;
-    } else {
-      document.getElementById('chefPick').style.display = 'none';
-    }
-
-    renderList(menu.breakfast, 'breakfastGrid');
-    renderList(menu.lunch, 'lunchGrid');
-    renderSlots();
-  } catch(err){
-    document.getElementById('dateLabel').textContent = "Menu couldn't load — check menu-today.json";
-    console.error(err);
-  }
-}
-
-// Curated stock photos for common South Indian dishes, used whenever
-// menu-today.json leaves "img" blank or a custom path fails to load.
-// The owner can always override by pointing "img" at their own file in images/.
-// A small set of verified-loading stock photos, reused sensibly by dish
-// category. The owner can override any item with their own photo in images/ —
-// these are just safe, pleasant defaults until then.
-const IDLY_IMG   = 'https://images.unsplash.com/photo-1589301760014-d929f3979dbc?w=200&h=200&fit=crop&q=60';
-const DOSA_IMG   = 'https://images.unsplash.com/photo-1668236543090-82eba5ee5976?w=200&h=200&fit=crop&q=60';
-const CURRY_IMG  = 'https://images.unsplash.com/photo-1626777552726-4a6b54c97e46?w=200&h=200&fit=crop&q=60';
-const RICE_IMG   = 'https://images.unsplash.com/photo-1596797038530-2c107229654b?w=200&h=200&fit=crop&q=60';
-
-const DEFAULT_IMAGES = [
-  [['idly','idli','vada'], IDLY_IMG],
-  [['dosa','uttapam'], DOSA_IMG],
-  [['poori','puri','pongal','sambar'], CURRY_IMG],
-  [['paneer','veg curry','pappu','curry'], CURRY_IMG],
-  [['biryani','chicken','egg','rice','pulao'], RICE_IMG],
-];
-const FALLBACK_IMAGE = CURRY_IMG;
-
-function defaultImageFor(name){
-  const n = (name || '').toLowerCase();
-  for(const [keywords, url] of DEFAULT_IMAGES){
-    if(keywords.some(k => n.includes(k))) return url;
-  }
-  return FALLBACK_IMAGE;
-}
-
-function renderList(list, elId){
-  const el = document.getElementById(elId);
-  el.innerHTML = list.map(item => `
-    <div class="chit ${item.available ? '' : 'soldout'}" data-id="${item.id}">
-      <img src="${item.img && item.img.trim() ? item.img : defaultImageFor(item.name)}"
-           alt="${item.name}"
-           onerror="this.onerror=null;this.src='${FALLBACK_IMAGE}';">
-      <div class="chit-info">
-        <div class="chit-name"><span class="veg-mark ${item.veg === false ? 'nonveg' : 'veg'}"></span>${item.name}</div>
-        <div class="chit-price">₹${item.price}</div>
-        ${item.available ? '' : '<div class="chit-status">Sold out today</div>'}
-      </div>
-      ${item.available ? `
-      <div class="qty">
-        <button class="dec" data-id="${item.id}">−</button>
-        <span id="qty-${item.id}">0</span>
-        <button class="inc" data-id="${item.id}">+</button>
-      </div>` : ''}
+<div id="shop">
+  <div id="notice" class="notice" hidden></div>
+  <header class="hero">
+    <div class="wrap">
+      <div class="sign"><h1 id="sName"></h1><p class="te" id="sTe" lang="te"></p><p id="sTag"></p></div>
+      <div class="bigpot" id="bigpot"></div>
+      <div class="special" id="special"></div>
     </div>
-  `).join('');
-}
+  </header>
+  <div class="lip"></div>
+  <main class="wrap">
+    <nav class="tabs" id="tabs" aria-label="Meal"></nav>
+    <div class="tools">
+      <button id="veg" class="chip" aria-pressed="false"><i class="v"></i>Veg only</button>
+      <button id="openPlan" class="chip">Choose for my family</button>
+      <button id="again" class="chip" hidden>Same as last time</button>
+    </div>
+    <div id="counter"></div>
+  </main>
+  <footer>
+    <div class="wrap">
+      <p id="fShop"></p>
+      <button class="link" id="toKitchen">Shop owner? Open the kitchen</button>
+    </div>
+  </footer>
+  <button id="dock" class="dock" hidden></button>
+</div>
 
-function findItem(id){ return [...menu.breakfast, ...menu.lunch].find(i => i.id === id); }
+<div id="kitchen" hidden>
+  <header class="khead"><div class="wrap">
+    <button class="back" id="toShop">See my shop</button>
+    <h1>Kitchen</h1>
+    <p>Change anything here. It saves on this phone as you go, with no password.</p>
+  </div></header>
+  <main class="wrap">
+    <section>
+      <h2>Today's pots</h2>
+      <p class="hint">Set the price and how full each pot is. Tap a dish for its photo, rating and everything else.</p>
+      <div id="klist"></div>
+      <button class="btn line" id="addDish">Add a dish</button>
+    </section>
+    <section>
+      <h2>Special and pickup times</h2>
+      <form id="shopForm" onsubmit="return false"></form>
+    </section>
+    <section>
+      <h2>Keep it on the website</h2>
+      <p class="hint">The share link carries dishes and prices, but not your own photos. To put photos and shop details on the website for everyone, send this menu file to whoever looks after the site.</p>
+      <div class="rowb"><button class="btn line" id="saveFile">Send menu file</button><label class="btn line">Open a menu file<input type="file" id="openFile" accept=".json,application/json" hidden></label></div>
+      <button class="link" id="reset">Go back to the sample menu</button>
+    </section>
+  </main>
+  <div class="kbar"><button class="btn" id="share">Send today's menu<span lang="te">ఈ రోజు మెనూ పంపండి</span></button></div>
+</div>
 
-function updateCartBar(){
-  const totalQty = Object.values(cart).reduce((a,b)=>a+b,0);
-  const bar = document.getElementById('cartbar');
-  document.getElementById('cartCount').textContent = totalQty + (totalQty===1 ? ' item' : ' items');
-  bar.classList.toggle('show', totalQty > 0);
-}
-
-document.body.addEventListener('click', (e) => {
-  if(e.target.classList.contains('inc') || e.target.classList.contains('dec')){
-    const id = e.target.dataset.id;
-    const cur = cart[id] || 0;
-    const next = e.target.classList.contains('inc') ? cur + 1 : Math.max(0, cur - 1);
-    cart[id] = next;
-    document.getElementById('qty-' + id).textContent = next;
-    updateCartBar();
-  }
-});
-
-document.getElementById('cartBtn').addEventListener('click', () => {
-  const lines = Object.entries(cart).filter(([id,q]) => q > 0).map(([id,q]) => {
-    const item = findItem(id);
-    return `<div><span>${item.name} × ${q}</span><span>₹${item.price * q}</span></div>`;
-  });
-  const total = Object.entries(cart).reduce((sum,[id,q]) => sum + (findItem(id)?.price || 0) * q, 0);
-  lines.push(`<div style="font-weight:700;border-top:1px solid var(--ink);margin-top:4px;padding-top:6px;"><span>Total</span><span>₹${total}</span></div>`);
-  document.getElementById('orderLines').innerHTML = lines.join('');
-  document.getElementById('modal').classList.add('show');
-});
-
-document.getElementById('closeModal').addEventListener('click', () => {
-  document.getElementById('modal').classList.remove('show');
-});
-
-const slotsEl = document.getElementById('slots');
-let chosenSlot = SLOTS[0];
-function renderSlots(){
-  chosenSlot = SLOTS[0];
-  slotsEl.innerHTML = SLOTS.map((t,i) => `<div class="slot ${i===0?'active':''}" data-t="${t}">${t}</div>`).join('');
-}
-slotsEl.addEventListener('click', (e) => {
-  if(!e.target.classList.contains('slot')) return;
-  document.querySelectorAll('.slot').forEach(s => s.classList.remove('active'));
-  e.target.classList.add('active');
-  chosenSlot = e.target.dataset.t;
-});
-
-document.getElementById('sendBtn').addEventListener('click', () => {
-  const name = document.getElementById('nameInput').value.trim() || 'Customer';
-  const lines = Object.entries(cart).filter(([id,q]) => q > 0).map(([id,q]) => {
-    const item = findItem(id);
-    return `${item.name} x${q}`;
-  });
-  const total = Object.entries(cart).reduce((sum,[id,q]) => sum + (findItem(id)?.price || 0) * q, 0);
-  const msg = `Hi, I'd like to order:\n${lines.join('\n')}\nTotal: ₹${total}\nName: ${name}\nPickup: ${chosenSlot} today`;
-  const url = `https://wa.me/${PHONE}?text=${encodeURIComponent(msg)}`;
-  window.open(url, '_blank');
-});
-
-loadMenu();
-</script>
+<dialog id="dlg" aria-labelledby="dlgT"><div id="dlgB"></div></dialog>
+<div id="toast" role="status" popover="manual"></div>
+<script src="assets/data.js"></script>
+<script src="assets/pots.js"></script>
+<script src="assets/app.js"></script>
 </body>
 </html>
