@@ -13,6 +13,15 @@ Open `https://legaleagles.github.io/CurryPot/#kitchen`. No password and no GitHu
 Changes are saved on that phone only. The link carries the dishes, prices and times.
 It does not carry the owner's own photos or WhatsApp number.
 
+## Customer feedback
+1. A customer taps **Rate your food**, gives stars per dish and sends it on WhatsApp.
+2. The owner taps the link in that message. The feedback opens in the kitchen as waiting.
+3. The owner chooses **Post**, **Keep private** or **Delete**, and can reply to posted ones.
+
+Posted reviews go out with the next menu link, and with the menu file for the main website.
+Private feedback still counts in the star average, so the rating stays honest. Deleted feedback does not count.
+Feedback is kept on the owner's phone.
+
 ## Changing the website for everyone
 In the kitchen, tap **Send menu file** and commit the file here as `menu-today.json`.
 Photos, shop details and the WhatsApp number are inside it.

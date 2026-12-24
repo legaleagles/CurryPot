@@ -15,19 +15,38 @@ const nice=d=>new Date(d+'T00:00').toLocaleDateString('en-IN',{weekday:'long',da
 const num=(v,a,b,d=0)=>{v=Number(v);return Number.isFinite(v)?Math.min(b,Math.max(a,v)):d};
 const txt=(v,n)=>String(v??'').slice(0,n);
 const okImg=v=>typeof v==='string'&&(/^data:image\/(jpeg|png|webp);base64,[\w+/=]+$/.test(v)||/^images\/[\w.-]+$/.test(v))?v:'';
+const day=v=>/^\d{4}-\d\d-\d\d$/.test(v)?v:'';
+/* one customer's feedback: stars per dish, words, name */
+function cleanRev(r){
+  const id=txt(r?.id,20).replace(/[^\w-]/g,''),stars=Object.fromEntries(Object.entries(r?.stars||{}).slice(0,12).map(([k,v])=>[txt(k,30).replace(/[^\w-]/g,''),Math.round(num(v,0,5))]).filter(([k,v])=>k&&v));
+  return id&&Object.keys(stars).length?{id,stars,name:txt(r.name,40),text:txt(r.text,300),date:day(r.date),reply:txt(r.reply,200)}:null;
+}
 function clean(m){
   const s=m.shop||{},ids=new Set();
   const items=(Array.isArray(m.items)?m.items:[]).slice(0,80).map((d,i)=>{
     let id=txt(d.id,30).replace(/[^\w-]/g,'')||'x'+i;while(ids.has(id))id+='x';ids.add(id);
     return{id,name:txt(d.name,60)||'Dish',te:txt(d.te,60),price:Math.round(num(d.price,0,99999)),unit:txt(d.unit,30),
-      kind:KIND[d.kind]?d.kind:'curry',veg:!!d.veg,spice:Math.round(num(d.spice,0,3)),rating:num(d.rating,0,5),eg:!!d.eg,feeds:num(d.feeds,1,20,1),
+      kind:KIND[d.kind]?d.kind:'curry',veg:!!d.veg,spice:Math.round(num(d.spice,0,3)),rating:num(d.rating,0,5),count:Math.round(num(d.count,0,99999)),eg:!!d.eg,feeds:num(d.feeds,1,20,1),
       level:Math.round(num(d.level,0,3,3)),on:d.on!==false,when:txt(d.when,3).replace(/[^mld]/g,''),look:Object.hasOwn(LOOKS,d.look)?d.look:'chicken',img:okImg(d.img)}});
-  return{sample:!!m.sample,date:/^\d{4}-\d\d-\d\d$/.test(m.date)?m.date:'',special:txt(m.special,30),items,
+  return{sample:!!m.sample,date:day(m.date),score:{avg:num(m.score?.avg,0,5),count:Math.round(num(m.score?.count,0,99999))},reviews:(Array.isArray(m.reviews)?m.reviews:[]).slice(0,100).map(cleanRev).filter(Boolean),special:txt(m.special,30),items,
     shop:{name:txt(s.name,40)||'Curry Pot',te:txt(s.te,40),tagline:txt(s.tagline,120),phone:txt(s.phone,20).replace(/\D/g,''),address:txt(s.address,200),fssai:txt(s.fssai,20).replace(/\D/g,'')},
     slots:Object.fromEntries('mld'.split('').map(k=>[k,txt(m.slots?.[k],300)]))};
 }
 /* What customers may see: example ratings are never passed off as real ones. */
 const forCustomers=m=>{m=clone(m);m.sample=false;m.date=today();m.items.forEach(d=>{if(d.eg)d.rating=0;d.eg=false});return m};
+
+/* ---------- feedback kept on the owner's phone. state: new, post (shown), hide (words hidden, stars still count), gone ---------- */
+const reviews=()=>{const l=(store.get('cp.rev')||[]).map(r=>({...cleanRev(r),state:['new','post','hide','gone'].includes(r.state)?r.state:'new'})).filter(r=>r.id);
+  site.reviews.forEach(r=>{if(!l.some(x=>x.id===r.id))l.push({...r,state:'post'})});return l.sort((a,b)=>b.date.localeCompare(a.date))};
+const mean=l=>Math.round(l.reduce((a,b)=>a+b,0)/l.length*10)/10;
+/* Averages use everything the owner has checked, posted or private, so hiding a low rating cannot raise the score. */
+function withReviews(m){
+  m=clone(m);const all=reviews(),l=all.filter(r=>r.state==='post'||r.state==='hide');
+  m.reviews=all.filter(r=>r.state==='post').map(({state,...r})=>r);
+  m.score=l.length?{avg:mean(l.map(r=>mean(Object.values(r.stars)))),count:l.length}:{avg:0,count:0};
+  m.items.forEach(d=>{const s=l.map(r=>r.stars[d.id]).filter(Boolean);d.count=s.length;if(s.length){d.rating=mean(s);d.eg=false}});
+  return m;
+}
 
 /* ---------- share link: the whole menu travels inside the link, so no server or password is needed ---------- */
 const diff=(a,b)=>{const o={};for(const k in a)if(k!=='img'&&k!=='id'&&JSON.stringify(a[k])!==JSON.stringify(b?.[k]))o[k]=a[k];return o};
@@ -36,24 +55,29 @@ const unb64=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.
 const pipe=async(u,t,max=1e6)=>{const r=new Blob([u]).stream().pipeThrough(t).getReader(),out=[];let n=0;
   for(;;){const{done,value}=await r.read();if(done)break;n+=value.length;if(n>max)throw Error('too big');out.push(value)}
   return new Uint8Array(await new Blob(out).arrayBuffer())};
-async function toLink(m){
-  const base=clean(SAMPLE);m=forCustomers(m);
+const homeURL=()=>/github\.io$/.test(location.hostname)?location.origin+location.pathname.replace(/[^/]*$/,''):SITE;
+async function toLink(m,tag='m'){
+  const base=clean(SAMPLE);m=forCustomers(withReviews(m));
   const by=Object.fromEntries(base.items.map(d=>[d.id,forCustomers({items:[d]}).items[0]]));
   const s=diff(m.shop,base.shop);delete s.phone;
   const p={d:m.date,p:m.special,s,t:diff(m.slots,base.slots),i:m.items.filter(d=>d.on).map(d=>{const x=diff(d,by[d.id]);return Object.keys(x).length?[d.id,x]:d.id})};
+  let room=900;const few=m.reviews.filter(r=>(room-=JSON.stringify(r).length)>0);if(few.length)p.r=few;if(m.score.count)p.c=m.score;
   const raw=new TextEncoder().encode(JSON.stringify(p));
-  const home=/github\.io$/.test(location.hostname)?location.origin+location.pathname.replace(/[^/]*$/,''):SITE;
-  if(!window.CompressionStream)return home+'#m-0'+b64(raw);
-  return home+'#m-1'+b64(await pipe(raw,new CompressionStream('deflate-raw')));
+  const home=homeURL();
+  if(!window.CompressionStream)return home+`#${tag}-0`+b64(raw);
+  return home+`#${tag}-1`+b64(await pipe(raw,new CompressionStream('deflate-raw')));
 }
 async function fromLink(h,phone){
   let u=unb64(h.slice(4));if(h[3]==='1')u=await pipe(u,new DecompressionStream('deflate-raw'));
   const p=JSON.parse(new TextDecoder().decode(u)),by=Object.fromEntries(clean(SAMPLE).items.map(d=>[d.id,d]));
-  const m=clean({date:p.d,special:p.p,shop:{...SAMPLE.shop,...p.s,phone},slots:{...SAMPLE.slots,...p.t},
+  const m=clean({date:p.d,reviews:p.r,score:p.c,special:p.p,shop:{...SAMPLE.shop,...p.s,phone},slots:{...SAMPLE.slots,...p.t},
     items:p.i.map(e=>{const[id,x]=Array.isArray(e)?e:[e,{}];return{...by[id],rating:0,...x,id,eg:false,img:''}})});
   if(!m.items.length)throw Error('empty');
   return m;
 }
+
+const revLink=r=>homeURL()+'#r-0'+b64(new TextEncoder().encode(JSON.stringify(r)));
+const revFrom=h=>cleanRev(JSON.parse(new TextDecoder().decode(unb64(h.slice(4)))));
 
 /* ---------- state ---------- */
 let site=clean(SAMPLE), menu=site, from='site', meal='l', vegOnly=false, cart={}, form={};
@@ -84,7 +108,7 @@ function drawShop(){
   if(from==='mine')n.innerHTML='This is your own menu, saved on this phone only. <button data-go="kitchen">Back to kitchen</button>';
   else if(from==='bad')n.textContent='That menu link is incomplete. Ask the shop to send it again. This is the menu from the website.';
   else if(menu.sample)n.textContent='Sample menu. Dishes, prices and ratings are examples.';
-  else if(menu.date&&menu.date!==today()&&from==='link')n.textContent=`This menu was for ${nice(menu.date)}. Ask the shop for today’s menu.`;
+  else if(menu.date&&menu.date!==today()&&from==='link'&&!location.hash.startsWith('#f-'))n.textContent=`This menu was for ${nice(menu.date)}. Ask the shop for today’s menu.`;
   else n.hidden=true;
   const sp=[item(menu.special),...menu.items].find(selling);
   $('#bigpot').innerHTML=sp?(sp.img?`<div class="pic">${pic(sp)}</div>`:pot(sp.look,sp.level))+'<svg class="steam" viewBox="0 0 100 120"><path d="M25 110Q5 80 25 55T25 5"/><path d="M52 110Q32 80 52 55T52 5"/><path d="M78 110Q58 80 78 55T78 5"/></svg>':'';
@@ -92,7 +116,7 @@ function drawShop(){
   $('#tabs').setAttribute('role','tablist');
   $('#tabs').innerHTML=Object.entries(MEAL).filter(([k])=>menu.items.some(d=>d.on&&d.when.includes(k))).map(([k,v])=>`<button role="tab" data-meal="${k}" aria-selected="${k===meal}">${v}</button>`).join('');
   $('#fShop').innerHTML=`<b>${esc(s.name)}</b>${s.address?`\n<a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.address)}">${esc(s.address)}</a>`:''}${s.phone?`\nWhatsApp <a target="_blank" rel="noopener" href="https://wa.me/${s.phone}">+${s.phone}</a>`:''}${s.fssai?`\nFSSAI ${s.fssai}`:''}`;
-  drawCounter();
+  drawSays();drawCounter();
 }
 function drawCounter(){
   const list=menu.items.filter(d=>d.on&&d.when.includes(meal)&&(!vegOnly||d.veg));
@@ -102,14 +126,14 @@ function drawCounter(){
 }
 function card(d){const q=cart[d.id]||0;
   return`<article class="dish ${d.level?'':'out'}"><div class="pic">${pic(d)}${d.level<3?`<span class="left ${d.level===2?'h':''}">${LEVEL[d.level]}</span>`:''}</div><h3>${esc(d.name)}</h3><p class="te" lang="te">${esc(d.te)}</p>
-  <div class="meta">${vegDot(d)}<span>${esc(d.unit)}</span>${chillies(d.spice)}${d.rating?`<b aria-label="Rated ${d.rating} of 5">★ ${d.rating}</b>`:''}</div>
+  <div class="meta">${vegDot(d)}<span>${esc(d.unit)}</span>${chillies(d.spice)}${d.rating?`<b aria-label="Rated ${d.rating} of 5">★ ${d.rating}${d.count?` (${d.count})`:''}</b>`:''}</div>
   <div class="buy"><span class="price">₹${d.price}</span>${!d.level?'<button class="add" disabled>Finished</button>':q?stepper(d.id,q):`<button class="add" data-inc="${d.id}" aria-label="Add ${esc(d.name)}">Add</button>`}</div></article>`}
 function drawDock(){
   for(const id in cart)if(!selling(item(id)))delete cart[id];
-  const n=qtyTotal(),b=$('#dock');b.hidden=!n;$('#again').hidden=!!n||!lastOrder();if(!n)return;
+  const n=qtyTotal(),b=$('#dock');b.hidden=!n;$('#again').hidden=!!n||!lastOrder();$('#rateLast').hidden=!lastOrder(true);if(!n)return;
   b.innerHTML=`<span class="mini">${Object.keys(cart).slice(-5).map(id=>`<i style="--c:${colour(item(id))}"></i>`).join('')}</span><span><b>₹${sum()}</b>${n} ${n>1?'items':'item'} packed</span><span class="go">Open carrier</span>`;
 }
-const lastOrder=()=>{const l=store.get('cp.last');if(!l||typeof l!=='object')return null;const o=Object.entries(l).filter(([id,q])=>selling(item(id))&&q>0);return o.length?Object.fromEntries(o.map(([k,q])=>[k,num(Math.round(q),1,50,1)])):null};
+const lastOrder=any=>{const l=store.get('cp.last');if(!l||typeof l!=='object')return null;const o=Object.entries(l).filter(([id,q])=>(any?item(id):selling(item(id)))&&q>0);return o.length?Object.fromEntries(o.map(([k,q])=>[k,num(Math.round(q),1,50,1)])):null};
 function change(id,by){if(!selling(item(id)))return;cart[id]=Math.min(50,(cart[id]||0)+by);if(cart[id]<=0)delete cart[id];drawCounter();if(open==='carrier')qtyTotal()?carrier():close()}
 
 /* ---------- dialogs ---------- */
@@ -135,6 +159,34 @@ function carrier(){
   const upd=()=>{form={slot:$('[name=slot]:checked')?.value||'',name:$('#oName').value.trim(),note:$('#oNote').value.trim()};
     $('#send').href=`https://wa.me/${menu.shop.phone}?text=`+encodeURIComponent(`Namaste ${menu.shop.name}! Please pack this order:\n\n${ids.map(id=>`${cart[id]} x ${item(id).name} (${item(id).unit}) - ₹${item(id).price*cart[id]}`).join('\n')}\n\nTotal: ₹${sum()}\nPickup: ${sl.day}${form.slot?', '+form.slot:''}${form.name?'\nName: '+form.name:''}${form.note?'\nNote: '+form.note:''}`)};
   upd();$('#order').oninput=upd;$('#order').onsubmit=e=>e.preventDefault();$('#send').onclick=()=>store.set('cp.last',cart);
+}
+
+/* ---------- customer feedback ---------- */
+const starRow=n=>`<span class="stars" role="img" aria-label="${n} of 5 stars">${'★'.repeat(Math.round(n))}<i>${'★'.repeat(5-Math.round(n))}</i></span>`;
+const dishStars=(r,find)=>Object.entries(r.stars).map(([id,n])=>`<li>${starRow(n)} ${esc(find(id)?.name||'A dish')}</li>`).join('');
+function drawSays(){
+  const {score:c,reviews:l}=menu;
+  $('#says').innerHTML=`<div class="wrap"><div class="score">${c.count?`<b>${c.avg.toFixed(1)}</b><p>${starRow(c.avg)}<br>from ${c.count} ${c.count>1?'customers':'customer'}</p>`:'<h2>How was the food?</h2><p>No reviews yet. Yours can be the first.</p>'}<button class="btn" data-rate>Rate your food</button></div>
+  ${l.length?`<div class="quotes">${l.map(r=>`<article><ul>${dishStars(r,item)}</ul>${r.text?`<p>${esc(r.text)}</p>`:''}<footer>${esc(r.name||'A customer')}${r.date?`, ${nice(r.date).replace(/^\S+\s/,'')}`:''}</footer>${r.reply?`<p class="reply"><b>${esc(menu.shop.name)}</b> ${esc(r.reply)}</p>`:''}</article>`).join('')}</div>`:''}</div>`;
+}
+let R=null;
+function rate(){
+  R={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),stars:{},pick:Object.keys(lastOrder(true)||{}).slice(0,8),name:form.name||'',text:'',date:today()};drawRate();
+}
+function drawRate(){
+  const rest=menu.items.filter(d=>d.on&&!R.pick.includes(d.id));
+  show('rate','Rate your food',`<form id="rf">${R.pick.map(id=>{const d=item(id);return`<fieldset class="rd"><legend>${esc(d.name)}</legend>${d.img?`<img src="${esc(d.img)}" alt="">`:pot(d.look,3)}<div class="pickstars">${[1,2,3,4,5].map(n=>`<label><input type="radio" name="s-${id}" value="${n}" ${R.stars[id]===n?'checked':''} aria-label="${n} of 5 stars"><span>★</span></label>`).join('')}</div></fieldset>`}).join('')}
+  ${rest.length&&R.pick.length<12?`<label class="fl">${R.pick.length?'Add another dish':'What did you eat?'}<select id="rAdd"><option value="">Choose a dish</option>${rest.map(d=>`<option value="${d.id}">${esc(d.name)}</option>`).join('')}</select></label>`:''}
+  <label class="fl">Tell the cook more<textarea id="rText" rows="3" maxlength="300" placeholder="What did you like? What should change?">${esc(R.text)}</textarea></label>
+  <label class="fl">Your name<input id="rName" maxlength="40" autocomplete="name" value="${esc(R.name)}"></label>
+  <a class="btn" id="rSend" target="_blank" rel="noopener">Send on WhatsApp</a><p class="err" id="rErr" role="alert"></p>
+  <p class="hint">WhatsApp opens with your feedback typed in. Press send there. The shop may show your name, stars and words on this page.</p></form>`);
+  const upd=()=>{R.pick.forEach(id=>{const c=$(`[name="s-${id}"]:checked`);if(c)R.stars[id]=+c.value});R.text=$('#rText').value;R.name=$('#rName').value;
+    const{pick,...r}=R,k=Object.keys(r.stars);r.text=r.text.trim();r.name=r.name.trim();
+    if(k.length){$('#rErr').textContent='';$('#rSend').href=`https://wa.me/${menu.shop.phone}?text=`+encodeURIComponent(`Feedback for ${menu.shop.name}\n\n${k.map(id=>`${item(id).name}: ${'★'.repeat(r.stars[id])}${'☆'.repeat(5-r.stars[id])}`).join('\n')}${r.text?'\n\n'+r.text:''}${r.name?'\n- '+r.name:''}\n\nShop owner, tap to check and post this:\n${revLink(r)}`)}};
+  upd();$('#rf').oninput=upd;$('#rf').onsubmit=e=>e.preventDefault();
+  if($('#rAdd'))$('#rAdd').onchange=e=>{if(!e.target.value)return;upd();R.pick.push(e.target.value);drawRate()};
+  $('#rSend').onclick=e=>{if(!e.currentTarget.getAttribute('href')){e.preventDefault();$('#rErr').textContent=R.pick.length?'Tap the stars for at least one dish first.':'Choose a dish and tap its stars first.'}};
 }
 
 let plan={n:4,food:'veg'};
@@ -166,8 +218,26 @@ const levelOpts=d=>[3,2,1,0].map(n=>`<option value="${n}" ${d.on&&d.level===n?'s
 function drawKitchen(){
   $('#klist').innerHTML=K.items.map(d=>`<div class="kd ${d.on?'':'off'}" data-id="${d.id}"><div class="pic">${pic(d)}</div><button class="nm" data-edit="${d.id}"><span>${esc(d.name)}</span><u>Edit</u></button>
   <select data-lv aria-label="How full, ${esc(d.name)}">${levelOpts(d)}</select><span class="rs"><input data-pr type="number" inputmode="numeric" min="0" value="${d.price}" aria-label="Price, ${esc(d.name)}"></span></div>`).join('');
-  drawShopForm();
+  drawShopForm();drawFb();
 }
+const saveRevs=l=>store.set('cp.rev',l)||(toast('This phone could not save that.'),false);
+function drawFb(){
+  const l=reviews().filter(r=>r.state!=='gone').sort((a,b)=>(b.state==='new')-(a.state==='new')),n=l.filter(r=>r.state==='new').length,find=id=>K.items.find(d=>d.id===id);
+  $('#newFb').hidden=!n;$('#newFb').textContent=`${n} new feedback to check`;
+  const act={post:'Post',hide:'Keep private',gone:'Delete'},says={new:'Waiting for you',post:'Posted',hide:'Private. The stars still count in your rating.'};
+  $('#fbList').innerHTML=l.length?l.map(r=>`<article class="fbk ${r.state}" data-rev="${r.id}"><p class="st">${says[r.state]}</p><ul>${dishStars(r,find)}</ul>${r.text?`<p>${esc(r.text)}</p>`:''}<p class="hint">${esc(r.name||'No name given')}${r.date?', '+nice(r.date):''}</p>
+  ${r.state==='post'?`<label class="fl">Your reply, shown under the review<input data-reply maxlength="200" value="${esc(r.reply)}"></label>`:''}<div class="rowb">${Object.entries(act).filter(([k])=>k!==r.state).map(([k,v])=>`<button class="btn ${k==='post'?'':'line'}" data-state="${k}">${v}</button>`).join('')}</div></article>`).join('')
+    :'<p class="empty">No feedback yet. To see how it works, open your shop, tap Rate your food and send one to yourself.</p>';
+}
+$('#fbList').addEventListener('click',e=>{const b=e.target.closest('[data-state]');if(!b)return;const s=b.dataset.state,id=b.closest('[data-rev]').dataset.rev;
+  if(s==='gone'&&!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again to delete';return}
+  const l=reviews(),r=l.find(x=>x.id===id);r.state=s;if(s==='gone'){r.text=r.name=r.reply=''}
+  if(saveRevs(l)){drawFb();toast({post:'Posted. It goes out with the next menu you send.',hide:'Kept private',gone:'Feedback deleted'}[s])}});
+$('#fbList').addEventListener('change',e=>{if(!e.target.matches('[data-reply]'))return;const l=reviews();l.find(x=>x.id===e.target.closest('[data-rev]').dataset.rev).reply=e.target.value.trim();if(saveRevs(l))toast('Reply saved')});
+$('#newFb').onclick=()=>$('#fb').scrollIntoView();
+$('#askFb').onclick=async()=>{const u=await toLink(K,'f');show('ask','Ask for feedback',`<p>Send this to customers after they eat. It opens the rating form with your dishes in it.</p><div class="stack"><a class="btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`How was the food from ${K.shop.name}? Tap to give your stars:\n${u}`)}">Send on WhatsApp</a><button class="btn line" id="copyF">Copy link</button></div>`);
+  $('#copyF').onclick=()=>copy(u)};
+const copy=async t=>{try{await navigator.clipboard.writeText(t);toast('Link copied')}catch{toast('Could not copy. Use the WhatsApp button.')}};
 function drawShopForm(){
   const s=K.shop;
   $('#shopForm').innerHTML=select('Today’s special','kSpecial',K.items.map(d=>[d.id,d.name]),K.special)+
@@ -197,13 +267,15 @@ function edit(id){
   <fieldset><legend>Spice</legend>${options('spice',[['0','None'],['1','Mild'],['2','Medium'],['3','Hot']],String(E.spice))}</fieldset>
   ${field('Rating out of 5','eRate',E.rating||'','type="number" inputmode="decimal" step="0.1" min="0" max="5"',E.eg?'This is an example, and customers will not see it. Type the rating your customers gave you.':'Use the rating your customers gave you, or leave it empty to hide it.')}
   <p class="err" id="eErr" role="alert"></p><button class="btn">Save dish</button>${isNew?'':'<button type="button" class="link" id="eDel">Delete this dish</button>'}</form>`);
+  const got=withReviews(K).items.find(d=>d.id===E.id);
+  if(got?.count){const i=$('#eRate');i.value=got.rating;i.disabled=true;i.nextElementSibling.textContent=`Worked out from ${got.count} customer ${got.count>1?'ratings':'rating'}.`}
   const p=()=>{$('#ePic').innerHTML=pic(E);$('#eNo').hidden=!E.img;$('#eLooks').hidden=!!E.img};p();
   $('#eLooks').onchange=e=>{E.look=e.target.value;p()};$('#eNo').onclick=()=>{E.img='';p()};
   $('#eFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{E.img=await shrink(f);p()}catch{$('#eErr').textContent='That photo could not be opened. Choose a JPG or PNG photo.'}e.target.value=''};
   $('#eRate').oninput=()=>{E.eg=false};
   $('#ef').onsubmit=e=>{e.preventDefault();const v=i=>$('#'+i).value.trim(),r=n=>$(`[name=${n}]:checked`).value,when=$$('[name=when]:checked').map(x=>x.value).join('');
     if(!when)return $('#eErr').textContent='Choose at least one meal: morning, lunch or night.';
-    const before=clone(K),d=clean({items:[{...E,name:v('eName'),te:v('eTe'),price:v('ePrice'),unit:v('eUnit'),kind:v('eKind'),feeds:v('eFeeds'),rating:v('eRate'),veg:r('veg')==='1',spice:r('spice'),when}]}).items[0];
+    const before=clone(K),d=clean({items:[{...E,name:v('eName'),te:v('eTe'),price:v('ePrice'),unit:v('eUnit'),kind:v('eKind'),feeds:v('eFeeds'),rating:$('#eRate').disabled?E.rating:v('eRate'),veg:r('veg')==='1',spice:r('spice'),when}]}).items[0];
     const i=K.items.findIndex(x=>x.id===d.id);i<0?K.items.push(d):K.items[i]=d;
     if(!save()){K=before;$('#eErr').textContent='Not saved: this phone is out of space for photos. Use a drawing, or remove another photo.';return}
     close();drawKitchen();toast('Dish saved')};
@@ -223,7 +295,7 @@ async function share(){
   ${eg?'<p class="hint">Example ratings are left out. Edit a dish to add its real rating.</p>':''}${img?'<p class="hint">Your own photos show in the picture below. In the link, customers see the drawings.</p>':''}
   <div class="stack"><a class="btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(msg)}">Send link on WhatsApp</a><button class="btn line" id="copyL">Copy link</button></div>
   <div class="stack"><h3>Picture for WhatsApp status</h3>${options('pm',Object.entries(MEAL).filter(([k])=>K.items.some(d=>selling(d)&&d.when.includes(k))),posterMeal)}<img id="poster" alt="Today’s menu as a picture"><button class="btn line" id="shareP" hidden>Share picture</button><p class="hint">Or press and hold the picture to save it.</p></div>`);
-  $('#copyL').onclick=async()=>{try{await navigator.clipboard.writeText(shareLink);toast('Link copied')}catch{toast('Could not copy. Use the WhatsApp button.')}};
+  $('#copyL').onclick=()=>copy(shareLink);
   $$('[name=pm]').forEach(r=>r.onchange=()=>{posterMeal=r.value;poster()});poster();
 }
 const load=s=>new Promise((y,n)=>{const i=new Image;i.onload=()=>y(i);i.onerror=n;i.src=s});
@@ -250,12 +322,16 @@ async function poster(){
 
 /* ---------- moving between shop and kitchen ---------- */
 async function route(){
-  const h=location.hash;if(dlg.open)close();
-  if(h==='#kitchen'){K=mine()||clone(site);$('#shop').hidden=true;$('#kitchen').hidden=false;document.title='Kitchen';drawKitchen();scrollTo(0,0);return}
+  let h=location.hash,got='';if(dlg.open)close();
+  if(h.startsWith('#r-')){
+    try{const r=revFrom(h);if(!r)throw 0;const l=reviews();if(l.some(x=>x.id===r.id))got='You already have this feedback';else{l.push({...r,reply:'',state:'new'});got=saveRevs(l)?'New feedback added':''}}catch{got='That feedback link is incomplete. Ask the customer to send it again.'}
+    history.replaceState(null,'','#kitchen');h='#kitchen';
+  }
+  if(h==='#kitchen'){K=mine()||clone(site);$('#shop').hidden=true;$('#kitchen').hidden=false;document.title='Kitchen';drawKitchen();if(got){toast(got);$('#fb').scrollIntoView()}else scrollTo(0,0);return}
   $('#kitchen').hidden=true;$('#shop').hidden=false;
-  if(h.startsWith('#m-'))try{menu=await fromLink(h,site.shop.phone);from='link'}catch{menu=site;from='bad'}
-  else{const d=mine();menu=d||site;from=d?'mine':'site'}
-  meal=pickMeal();drawShop();scrollTo(0,0);
+  const ask=h.startsWith('#f-');if(ask||h.startsWith('#m-'))try{menu=await fromLink(h,site.shop.phone);from='link'}catch{menu=site;from='bad'}
+  else{const d=mine();menu=d?withReviews(d):site;from=d?'mine':'site'}
+  meal=pickMeal();drawShop();scrollTo(0,0);if(ask&&from==='link')rate();
 }
 const go=h=>{if(location.hash.slice(1)===h)return route();location.hash=h};
 addEventListener('hashchange',route);
@@ -263,7 +339,7 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const D=b.dataset;
   if(D.inc)change(D.inc,1);else if(D.dec)change(D.dec,-1);
   else if(D.meal){meal=D.meal;$$('#tabs button').forEach(t=>t.setAttribute('aria-selected',t===b));drawCounter()}
-  else if('close' in D)close();else if(D.go)go(D.go);else if(D.edit)edit(D.edit);
+  else if('close' in D)close();else if('rate' in D)rate();else if(D.go)go(D.go);else if(D.edit)edit(D.edit);
   else if(D.n){plan.food=$('[name=food]:checked').value;plan.n=num(plan.n+ +D.n,1,20);planner()}
   else if(b.id==='doPlan'){plan.food=$('[name=food]:checked').value;doPlan()}
 });
@@ -272,7 +348,7 @@ $('#openPlan').onclick=planner;$('#dock').onclick=carrier;$('#again').onclick=()
 $('#toKitchen').onclick=()=>go('kitchen');$('#toShop').onclick=()=>go('shop');
 $('#addDish').onclick=()=>edit();$('#share').onclick=share;
 $('#reset').onclick=e=>{const b=e.target;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again to erase your changes on this phone';return}delete b.dataset.sure;b.textContent='Go back to the sample menu';store.del('cp.menu');K=clone(site);drawKitchen();toast('Sample menu is back')};
-$('#saveFile').onclick=async()=>{const f=new File([JSON.stringify({...forCustomers(K),date:''},null,1)],'menu-today.json',{type:'application/json'});
+$('#saveFile').onclick=async()=>{const f=new File([JSON.stringify({...forCustomers(withReviews(K)),date:''},null,1)],'menu-today.json',{type:'application/json'});
   if(navigator.canShare?.({files:[f]}))try{return await navigator.share({files:[f]})}catch(e){if(e.name==='AbortError')return}
   const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5e3);toast('Look for menu-today.json in your downloads')};
 $('#openFile').onchange=async e=>{try{const m=clean(JSON.parse(await e.target.files[0].text()));if(!m.items.length)throw 0;K=m;if(save()){drawKitchen();toast('Menu opened')}}catch{toast('That is not a menu file. Choose menu-today.json.')}e.target.value=''};

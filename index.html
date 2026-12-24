@@ -7,7 +7,7 @@
 <meta name="claude:search" content="Website for a small curry point. Customers look down into steel pots showing each dish and how much is left, pack dishes into a tiffin carrier and order pickup on WhatsApp. The owner edits dishes, prices, photos and ratings in the kitchen screen.">
 <meta name="description" content="Today's curries, rice and tiffins. Pack your carrier and order pickup on WhatsApp.">
 <meta name="theme-color" content="#0d4a35">
-<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/style.css?v=3">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" id="defs"></svg>
@@ -28,9 +28,11 @@
       <button id="veg" class="chip" aria-pressed="false"><i class="v"></i>Veg only</button>
       <button id="openPlan" class="chip">Choose for my family</button>
       <button id="again" class="chip" hidden>Same as last time</button>
+      <button id="rateLast" class="chip" data-rate hidden>Rate your last order</button>
     </div>
     <div id="counter"></div>
   </main>
+  <section class="says" id="says"></section>
   <footer>
     <div class="wrap">
       <p id="fShop"></p>
@@ -47,11 +49,18 @@
     <p>Change anything here. It saves on this phone as you go, with no password.</p>
   </div></header>
   <main class="wrap">
+    <button class="btn newfb" id="newFb" hidden></button>
     <section>
       <h2>Today's pots</h2>
       <p class="hint">Set the price and how full each pot is. Tap a dish for its photo, rating and everything else.</p>
       <div id="klist"></div>
       <button class="btn line" id="addDish">Add a dish</button>
+    </section>
+    <section id="fb">
+      <h2>Customer feedback</h2>
+      <p class="hint">Customers rate their food and send it to you on WhatsApp. Tap the link in their message and it lands here. Nothing is shown to others until you post it.</p>
+      <div id="fbList"></div>
+      <button class="btn line" id="askFb">Ask customers for feedback</button>
     </section>
     <section>
       <h2>Special and pickup times</h2>
@@ -69,8 +78,8 @@
 
 <dialog id="dlg" aria-labelledby="dlgT"><div id="dlgB"></div></dialog>
 <div id="toast" role="status" popover="manual"></div>
-<script src="assets/data.js"></script>
-<script src="assets/pots.js"></script>
-<script src="assets/app.js"></script>
+<script src="assets/data.js?v=3"></script>
+<script src="assets/pots.js?v=3"></script>
+<script src="assets/app.js?v=3"></script>
 </body>
 </html>

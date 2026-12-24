@@ -140,3 +140,31 @@ fieldset{border:0;padding:0;margin:0}legend{padding:0 0 6px;font-weight:600;font
 #toast{position:fixed;inset:16px auto auto 50%;margin:0;border:0;translate:-50%;background:var(--ink);color:#fff;border-radius:8px;padding:12px 18px;width:max-content;max-width:90vw;opacity:0;pointer-events:none;transition:opacity .2s}
 #toast.on{opacity:1}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* feedback */
+.says{margin-top:52px;background:var(--turm);padding:34px 0}
+.says+footer{margin-top:0}
+.score{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px}
+.score>b{font-size:88px;font-weight:800;font-stretch:78%;line-height:.9}
+.score h2{font-size:36px;font-weight:800;font-stretch:80%;line-height:1;width:100%}
+.score .btn{background:var(--leaf);color:#fff;margin-left:auto}
+.stars{color:var(--ink);letter-spacing:.04em;white-space:nowrap}.stars i{font-style:normal;opacity:.25}
+.quotes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:22px 34px;margin-top:26px}
+.quotes article{border-top:3px solid var(--ink);padding-top:12px;overflow-wrap:anywhere}
+.quotes ul,.fbk ul{list-style:none;margin:0 0 6px;padding:0;font-weight:600}
+.quotes p{font-size:19px;line-height:1.35}
+.quotes footer{all:unset;display:block;margin-top:6px;font-size:16px}
+.quotes .reply{margin-top:10px;padding-left:14px;border-left:3px solid var(--leaf);font-size:16px}
+.rd{display:grid;grid-template-columns:56px 1fr;gap:4px 12px;align-items:center}
+.rd legend{padding:0}.rd img{width:52px;height:52px;border-radius:50%;object-fit:cover}
+.pickstars{display:flex}
+.pickstars label{position:relative;flex:0 1 50px;text-align:center;font-size:38px;line-height:48px;color:#c3cdca;cursor:pointer}
+.pickstars input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.pickstars label:has(input:checked),.pickstars label:has(~ label input:checked){color:#d99700}
+.pickstars input:focus-visible+span{outline:3px solid #1c63d8;border-radius:6px}
+textarea{resize:vertical}
+.newfb{width:100%;margin-top:20px;background:var(--chilli);color:#fff}
+.fbk{background:#fff;border-radius:8px;padding:14px 16px;margin-bottom:12px;overflow-wrap:anywhere}
+.fbk .st{font-weight:700;color:var(--leaf)}.fbk.new .st{color:var(--chilli)}
+.fbk .rowb{margin-top:12px}.fbk .btn{min-height:44px;padding:8px 16px;font-size:16px}
+#fb .empty{padding:4px 0 16px}
