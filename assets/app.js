@@ -80,7 +80,7 @@ const revLink=r=>homeURL()+'#r-0'+b64(new TextEncoder().encode(JSON.stringify(r)
 const revFrom=h=>cleanRev(JSON.parse(new TextDecoder().decode(unb64(h.slice(4)))));
 
 /* ---------- state ---------- */
-let site=clean(SAMPLE), menu=site, from='site', meal='l', vegOnly=false, cart={}, form={};
+let site=clean(SAMPLE), menu=site, from='site', meal='l', mood='all', cart={}, form={};
 const mine=()=>{const d=store.get('cp.menu');return d?clean(d):null};
 const item=id=>menu.items.find(d=>d.id===id);
 const selling=d=>d&&d.on&&d.level>0;
@@ -110,19 +110,30 @@ function drawShop(){
   else if(menu.sample)n.textContent='Sample menu. Dishes, prices and ratings are examples.';
   else if(menu.date&&menu.date!==today()&&from==='link'&&!location.hash.startsWith('#f-'))n.textContent=`This menu was for ${nice(menu.date)}. Ask the shop for today’s menu.`;
   else n.hidden=true;
-  const sp=[item(menu.special),...menu.items].find(selling);
-  $('#bigpot').innerHTML=sp?sp.img?`<button class="see" data-view="${sp.id}" aria-label="See the ${esc(sp.name)} picture">${pic(sp)}</button>`:pot(sp.look,sp.level)+'<svg class="steam" viewBox="0 0 100 120"><path d="M25 110Q5 80 25 55T25 5"/><path d="M52 110Q32 80 52 55T52 5"/><path d="M78 110Q58 80 78 55T78 5"/></svg>':'';
-  $('#bigpot').classList.toggle('photo1',!!sp?.img);
-  $('#special').innerHTML=sp?`<p class="t">Today’s special</p><h2>${esc(sp.name)}</h2><p class="t">${esc(sp.te)}</p><button class="btn" data-inc="${sp.id}">Add for ₹${sp.price}</button>`:'';
-  $('#tabs').setAttribute('role','tablist');
-  $('#tabs').innerHTML=Object.entries(MEAL).filter(([k])=>menu.items.some(d=>d.on&&d.when.includes(k))).map(([k,v])=>`<button role="tab" data-meal="${k}" aria-selected="${k===meal}">${v}</button>`).join('');
+  drawHero();
   $('#fShop').innerHTML=`<b>${esc(s.name)}</b>${s.address?`\n<a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.address)}">${esc(s.address)}</a>`:''}${s.phone?`\nWhatsApp <a target="_blank" rel="noopener" href="https://wa.me/${s.phone}">+${s.phone}</a>`:''}${s.fssai?`\nFSSAI ${s.fssai}`:''}${menu.items.some(d=>d.on&&d.img)?'\nPictures are for illustration. The food you get may look different.':''}`;
-  drawSays();drawCounter();
+  drawSays();drawPlan();drawCounter();
+}
+const MOOD={all:['All','#f4f1e6',d=>true],veg:['Veg','#6f8f2f',d=>d.veg],non:['Non-veg','#b3261a',d=>!d.veg],mild:['Mild','#eeb01c',d=>d.spice<2],hot:['Spicy','#d2451e',d=>d.spice>1],low:['Under ₹60','#8a5a2b',d=>d.price<60],sweet:['Sweets','#5b3420',d=>d.kind==='sweet']};
+const WHEN={m:'On the stove this morning',l:'On the stove for lunch',d:'On the stove tonight'};
+/* blue gas flames seen from above, all round the pot */
+const FLAMES='<svg class="fire" viewBox="-150 -150 300 300" aria-hidden="true"><g stroke="#1b1f20" stroke-width="13" stroke-linecap="round">'+[45,135,225,315].map(a=>`<path d="M60 0H139" transform="rotate(${a})"/>`).join('')+'</g>'+[0,1].map(k=>`<g class="f${k}">`+Array.from({length:18},(_,i)=>`<g transform="rotate(${i*20+k*10})"><path d="M92-9Q112-11 134 0Q112 11 92 9Z" fill="#2f7df0"/><path d="M92-5Q104-6 117 0Q104 6 92 5Z" fill="#bfe6ff"/></g>`).join('')+'</g>').join('')+'</svg>';
+function drawHero(only){
+  const here=menu.items.filter(d=>selling(d)&&d.when.includes(meal)),own=here.find(d=>d.id===menu.special);
+  /* the special sits on the stove for the coming meal; other knobs light up another dish */
+  const sp=own&&meal===pickMeal()?own:here.find(d=>d!==own&&d.img)||here.find(d=>d!==own)||own;
+  $('#bigpot').innerHTML=sp?(sp.img?'':FLAMES)+(sp.img?`<button class="see" data-view="${sp.id}" aria-label="See the ${esc(sp.name)} picture">${pic(sp)}</button>`:`<div class="potin">${pot(sp.look,sp.level)}</div>`+'<svg class="steam" viewBox="0 0 100 120"><path d="M25 110Q5 80 25 55T25 5"/><path d="M52 110Q32 80 52 55T52 5"/><path d="M78 110Q58 80 78 55T78 5"/></svg>'):'';
+  $('#bigpot').classList.toggle('photo1',!!sp?.img);
+  $('#special').innerHTML=sp?`<div><p class="t">${sp.id===menu.special?'Today’s special':WHEN[meal]}</p><h2>${esc(sp.name)}</h2><p class="t">${esc(sp.te)}</p></div><button class="btn" data-inc="${sp.id}">Add for ₹${sp.price}</button>`:'';
+  if(!only)$('#tabs').innerHTML=Object.entries(MEAL).filter(([k])=>menu.items.some(d=>d.on&&d.when.includes(k))).map(([k,v])=>`<button role="tab" data-meal="${k}" aria-selected="${k===meal}"><svg class="jet" viewBox="0 0 24 20" aria-hidden="true"><path d="M4 20Q0 11 5 5Q6 10 9 11Q8 5 12 0Q16 5 15 11Q18 10 19 5Q24 11 20 20Z" fill="#2f7df0"/><path d="M9 20Q8 14 12 10Q16 14 15 20Z" fill="#d5efff"/></svg><i class="knob"></i>${v}</button>`).join('');
 }
 function drawCounter(){
-  const list=menu.items.filter(d=>d.on&&d.when.includes(meal)&&(!vegOnly||d.veg));
+  const list=menu.items.filter(d=>d.on&&d.when.includes(meal)&&MOOD[mood][2](d));
+  const total=menu.items.filter(d=>d.on&&d.when.includes(meal)).length;
+  $('#dabba').innerHTML=Object.entries(MOOD).map(([k,[n,c]],i)=>`<button data-mood="${k}" aria-pressed="${k===mood}" class="b${i}" style="--p:${c}"><span>${n}</span></button>`).join('');
+  $('#found').textContent=mood==='all'?`${total} dishes for ${MEAL[meal].toLowerCase()}`:`${list.length} of ${total} dishes for ${MEAL[meal].toLowerCase()}`;
   $('#counter').innerHTML=Object.entries(KIND).map(([k,v])=>{const l=list.filter(d=>d.kind===k).sort((a,b)=>!a.level-!b.level);
-    return l.length?`<section class="shelf"><h2>${v}</h2><div class="grid">${l.map(card).join('')}</div></section>`:''}).join('')||'<p class="empty">Nothing on the counter for this meal. Try another meal above.</p>';
+    return l.length?`<section class="shelf"><h2>${v}</h2><div class="grid">${l.map(card).join('')}</div></section>`:''}).join('')||'<p class="empty">Nothing like that for this meal. Tap All in the masala box, or turn another knob.</p>';
   drawDock();
 }
 function card(d){const q=cart[d.id]||0;
@@ -194,9 +205,10 @@ function drawRate(){
 }
 
 let plan={n:4,food:'veg'};
-function planner(){show('plan','Choose for my family',`<div class="f"><div><p class="fl">How many are eating?</p><div class="count"><button data-n="-1" aria-label="One less">−</button><span>${plan.n}</span><button data-n="1" aria-label="One more">+</button></div></div>
+function drawPlan(){$('#planBox').innerHTML=`<h2>One whistle per person</h2><p>Tap the cooker’s whistle for each person eating. We pack a full meal for everyone.</p><div class="f"><div><p class="fl">How many are eating?</p><div class="count"><button data-n="-1" aria-label="One less">−</button><span>${plan.n}</span><button data-n="1" aria-label="One more">+</button></div></div>
   <fieldset><legend>What do you eat?</legend>${options('food',[['veg','Only veg'],['any','Veg and non-veg']],plan.food)}</fieldset>
-  <button class="btn" id="doPlan">Pack for ${plan.n}</button><p class="hint">Picks from what is still in the pots for ${MEAL[meal].toLowerCase()}. You can change anything after.</p></div>`)}
+  <button class="btn" id="doPlan">Pack for ${plan.n}</button><p class="hint">Picks from what is still in the pots for ${MEAL[meal].toLowerCase()}. You can change anything after.</p></div>`}
+const planner=()=>$('#cook').scrollIntoView();
 function doPlan(){
   const l=menu.items.filter(d=>selling(d)&&d.when.includes(meal)&&(plan.food==='any'||d.veg)),n=plan.n,out={};
   const kind=(...k)=>l.filter(d=>k.includes(d.kind)).sort(()=>Math.random()-.5);
@@ -218,10 +230,11 @@ let K=null;
 const save=()=>{K.sample=false;const ok=store.set('cp.menu',K);if(!ok)toast('This phone could not save that. Remove a photo or turn off private browsing.');return ok};
 const field=(l,id,v,x='',h='')=>`<label class="fl">${l}<input id="${id}" value="${esc(v)}" ${x}>${h?`<small>${h}</small>`:''}</label>`;
 const select=(l,id,o,v)=>`<label class="fl">${l}<select id="${id}">${o.map(([a,b])=>`<option value="${esc(a)}" ${a===String(v)?'selected':''}>${esc(b)}</option>`).join('')}</select></label>`;
-const levelOpts=d=>[3,2,1,0].map(n=>`<option value="${n}" ${d.on&&d.level===n?'selected':''}>${LEVEL[n]}</option>`).join('')+`<option value="x" ${d.on?'':'selected'}>Not cooking today</option>`;
+const SHORT=['Over','Few','Half','Full'];
+const kRow=d=>`<div class="kd ${d.on?'':'off'}" data-id="${d.id}"><div class="burner"><div class="pic">${pic(d)}</div><button class="gas" data-gas aria-pressed="${d.on}" aria-label="Cooking ${esc(d.name)} today"><i class="knob"></i>${d.on?'On':'Off'}</button></div><button class="nm" data-edit="${d.id}"><span>${esc(d.name)}</span><u>Edit</u></button>
+  ${d.on?`<div class="gauge" role="group" aria-label="How full, ${esc(d.name)}">${[0,1,2,3].map(n=>`<button data-lvl="${n}" aria-pressed="${d.level===n}" aria-label="${LEVEL[n]}" class="${n&&n<=d.level?'fill':''}" style="--c:${colour(d)}"><i></i>${SHORT[n]}</button>`).join('')}</div>`:'<p class="hint nogas">Not cooking today. Customers don’t see it.</p>'}<span class="rs"><input data-pr type="number" inputmode="numeric" min="0" value="${d.price}" aria-label="Price, ${esc(d.name)}"></span></div>`;
 function drawKitchen(){
-  $('#klist').innerHTML=K.items.map(d=>`<div class="kd ${d.on?'':'off'}" data-id="${d.id}"><div class="pic">${pic(d)}</div><button class="nm" data-edit="${d.id}"><span>${esc(d.name)}</span><u>Edit</u></button>
-  <select data-lv aria-label="How full, ${esc(d.name)}">${levelOpts(d)}</select><span class="rs"><input data-pr type="number" inputmode="numeric" min="0" value="${d.price}" aria-label="Price, ${esc(d.name)}"></span></div>`).join('');
+  $('#klist').innerHTML=K.items.map(kRow).join('');
   drawShopForm();drawFb();
 }
 const saveRevs=l=>store.set('cp.rev',l)||(toast('This phone could not save that.'),false);
@@ -250,10 +263,11 @@ function drawShopForm(){
     field('Address','kAddr',s.address,'maxlength="200"')+field('FSSAI number','kFs',s.fssai,'inputmode="numeric" maxlength="20"')+
     field('WhatsApp number for orders','kPhone',s.phone,'inputmode="tel"','Start with 91. For safety, links always use the number on the website, so a new number needs the menu file below.');
 }
-$('#klist').addEventListener('change',e=>{const r=e.target.closest('.kd'),d=K.items.find(x=>x.id===r.dataset.id);
-  if(e.target.matches('[data-pr]'))e.target.value=d.price=Math.round(num(e.target.value,0,99999,d.price));
-  else{const v=e.target.value;d.on=v!=='x';if(d.on)d.level=+v;r.classList.toggle('off',!d.on);r.querySelector('.pic').innerHTML=pic(d)}
-  save()});
+$('#klist').addEventListener('change',e=>{if(!e.target.matches('[data-pr]'))return;const d=K.items.find(x=>x.id===e.target.closest('.kd').dataset.id);
+  e.target.value=d.price=Math.round(num(e.target.value,0,99999,d.price));save()});
+$('#klist').addEventListener('click',e=>{const b=e.target.closest('[data-gas],[data-lvl]');if(!b)return;const r=b.closest('.kd'),d=K.items.find(x=>x.id===r.dataset.id),g='gas' in b.dataset;
+  if(g){d.on=!d.on;if(d.on&&!d.level)d.level=3}else d.level=+b.dataset.lvl;
+  r.outerHTML=kRow(d);save();$(`.kd[data-id="${d.id}"] ${g?'[data-gas]':`[data-lvl="${d.level}"]`}`).focus({preventScroll:true})});
 $('#shopForm').addEventListener('change',()=>{const v=i=>$('#'+i).value.trim();K.special=v('kSpecial');K.slots={m:v('kM'),l:v('kL'),d:v('kD')};
   K.shop={name:v('kName'),te:v('kTe'),tagline:v('kTag'),address:v('kAddr'),fssai:v('kFs'),phone:v('kPhone')};K=clean(K);if(save())toast('Saved')});
 
@@ -348,12 +362,16 @@ addEventListener('hashchange',route);
 document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const D=b.dataset;
   if(D.view)view(D.view);else if(D.inc){change(D.inc,1);if(open==='view'){close();toast('Added to your carrier')}}else if(D.dec)change(D.dec,-1);
-  else if(D.meal){meal=D.meal;$$('#tabs button').forEach(t=>t.setAttribute('aria-selected',t===b));drawCounter()}
+  else if(D.meal){meal=D.meal;$$('#tabs button').forEach(t=>t.setAttribute('aria-selected',t===b));drawHero(true);drawPlan();drawCounter()}
+  else if(D.mood){mood=D.mood;drawCounter();$(`[data-mood=${mood}]`).focus({preventScroll:true})}
   else if('close' in D)close();else if('rate' in D)rate();else if(D.go)go(D.go);else if(D.edit)edit(D.edit);
-  else if(D.n){plan.food=$('[name=food]:checked').value;plan.n=num(plan.n+ +D.n,1,20);planner()}
+  else if(D.n){plan.food=$('[name=food]:checked').value;const up=+D.n>0;plan.n=num(plan.n+ +D.n,1,20);drawPlan();if(up)whistle()}
   else if(b.id==='doPlan'){plan.food=$('[name=food]:checked').value;doPlan()}
 });
-$('#veg').onclick=e=>{vegOnly=!vegOnly;e.currentTarget.setAttribute('aria-pressed',vegOnly);drawCounter()};
+$('#cooker').innerHTML='<svg viewBox="0 0 300 250" aria-hidden="true"><g class="puff"><path d="M128 40Q108 22 126 4"/><path d="M150 36Q136 16 152 -4"/><path d="M172 40Q192 22 174 4"/></g><path d="M206 118H292Q299 118 299 126V136Q299 144 291 144H206Z" fill="#1b1f20"/><path d="M30 120H226V210Q226 238 198 238H58Q30 238 30 210Z" fill="url(#ck)"/><path d="M30 170H226V182H30Z" fill="#fff" opacity=".25"/><path d="M22 106H234Q240 106 240 113V120Q240 127 234 127H22Q16 127 16 120V113Q16 106 22 106Z" fill="#dfe6e6" stroke="#7d898c"/><path d="M40 106Q52 76 128 74Q204 76 216 106Z" fill="url(#ck)"/><path d="M206 88H284Q292 88 292 96V104Q292 111 284 111H206Z" fill="#1b1f20"/><g class="wt"><path d="M141 74V58H159V74Z" fill="#7d898c"/><path d="M130 62Q130 42 150 42Q170 42 170 62Z" fill="#f6b91b"/><circle cx="150" cy="42" r="6" fill="#1b1f20"/></g><defs><linearGradient id="ck"><stop offset="0" stop-color="#8f9c9f"/><stop offset=".2" stop-color="#f7fafa"/><stop offset=".55" stop-color="#b9c4c6"/><stop offset=".8" stop-color="#eef3f3"/><stop offset="1" stop-color="#8a979a"/></linearGradient></defs></svg><button data-n="1" class="wbtn" aria-label="Whistle, one more person"></button>';
+function whistle(){const c=$('#cooker');c.classList.remove('go');void c.offsetWidth;c.classList.add('go')}
+$('#pull').onclick=()=>{const s=$('#shutter');$('#shName').textContent=menu.shop.name;s.hidden=false;void s.offsetWidth;s.classList.add('down');s.focus()};
+$('#shutter').onclick=()=>{const s=$('#shutter');s.classList.remove('down');scrollTo(0,0);setTimeout(()=>{s.hidden=true},matchMedia('(prefers-reduced-motion:reduce)').matches?0:700)};
 $('#openPlan').onclick=planner;$('#dock').onclick=carrier;$('#again').onclick=()=>{cart=lastOrder()||{};drawCounter();carrier()};
 $('#toKitchen').onclick=()=>go('kitchen');$('#toShop').onclick=()=>go('shop');
 $('#addDish').onclick=()=>edit();$('#share').onclick=share;

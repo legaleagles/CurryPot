@@ -30,6 +30,10 @@ Feedback is kept on the owner's phone.
 In the kitchen, tap **Send menu file** and commit the file here as `menu-today.json`.
 Photos, shop details and the WhatsApp number are inside it.
 
+## The look
+Controls are things from a curry kitchen: gas stove knobs choose the meal, a masala box filters dishes,
+a pressure cooker counts people, and a shop shutter closes the page. In the kitchen, each dish has its own gas knob.
+
 ## Files
 - `index.html`, `assets/app.js`, `assets/style.css`: shop and kitchen
 - `assets/pots.js`: the dish drawings
